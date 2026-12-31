@@ -398,7 +398,7 @@
   <script>
     const FIREBASE_DB_URL = "https://torneos-fc-draft-default-rtdb.firebaseio.com/";
     const STORAGE_KEY = 'fc_mobile_draft_sim_v2';
-    const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+    const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''); 
 
     const FORMATIONS = {
       '4-3-3 Equilibrada': [{pos:'PO',x:50,y:90},{pos:'LI',x:14,y:72},{pos:'DFC',x:38,y:75},{pos:'DFC',x:62,y:75},{pos:'LD',x:86,y:72},{pos:'MC',x:22,y:48},{pos:'MC',x:50,y:52},{pos:'MC',x:78,y:48},{pos:'EI',x:16,y:19},{pos:'DC',x:50,y:14},{pos:'ED',x:84,y:19}],
@@ -420,7 +420,7 @@
         cesar:   { id: 'cesar',   name: 'César',      isAdmin: false, pin: '4444', drafts: 10, fragments: 0, pity: 0, warehouse: [], formation: '4-3-3 Equilibrada', squad: Array(11).fill(null) },
         admin:   { id: 'admin',   name: 'Modo Admin', isAdmin: true,  pin: '0000', drafts: 20, fragments: 50000, pity: 0, warehouse: [], formation: '4-3-3 Equilibrada', squad: Array(11).fill(null) }
       },
-      config: { probA: 5, probB: 20, probC: 75, pityMax: 10, probLocked: true, activeDraft: 'A' },
+      config: { probA: 5, probB: 20, probC: 75, pityMax: 70, probLocked: true, activeDraft: 'A' },
       cards: []
     };
 
@@ -466,38 +466,155 @@
       } catch (e) { return JSON.parse(JSON.stringify(defaultState)); }
     }
 
-    async function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      if (FIREBASE_DB_URL && FIREBASE_DB_URL.startsWith('http')) {
-        try {
-          const cleanUrl = FIREBASE_DB_URL.replace(/\/$/, '') + '/fc_sim_state.json';
-          await fetch(cleanUrl, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state) });
-        } catch (e) {}
-      }
+    const FIREBASE_STATE_PATH = 'fc_sim_state.json';
+    let lastCloudSnapshot = null;
+    let cloudSyncReady = false;
+    let cloudSaveQueue = Promise.resolve();
+    let cloudPollTimer = null;
+    let applyingCloudState = false;
+    let localStateDirty = false;
+
+    function cloneState(value) { return JSON.parse(JSON.stringify(value)); }
+    function firebaseStateUrl() { return FIREBASE_DB_URL.replace(/\/$/, '') + '/' + FIREBASE_STATE_PATH; }
+
+    function normalizeCloudState(data) {
+      const normalized = data && typeof data === 'object' ? data : cloneState(defaultState);
+      if (!normalized.users) normalized.users = cloneState(defaultState.users);
+      if (!normalized.config) normalized.config = cloneState(defaultState.config);
+      if (!Array.isArray(normalized.cards)) normalized.cards = [];
+      Object.entries(defaultState.users).forEach(([id, template]) => {
+        if (!normalized.users[id]) normalized.users[id] = cloneState(template);
+        const u = normalized.users[id];
+        if (!Array.isArray(u.warehouse)) u.warehouse = [];
+        if (!Array.isArray(u.squad) || u.squad.length !== 11) u.squad = Array(11).fill(null);
+        u.pity = Math.max(0, Number(u.pity) || 0);
+        u.fragments = Math.max(0, Number(u.fragments) || 0);
+        u.drafts = Math.max(0, Number(u.drafts) || 0);
+      });
+      if (!normalized.config.activeDraft) normalized.config.activeDraft = 'A';
+      normalized.config.pityMax = Math.max(1, Number(normalized.config.pityMax) || 70);
+      if (normalized.config.pityMax === 10) normalized.config.pityMax = 70; // Migrar el asegurado antiguo de 10 a 70.
+      return normalized;
+    }
+
+    function renderAfterCloudSync() {
+      if (!currentUserId || !state.users[currentUserId]) return;
+      updateTopUI();
+      if (!isShowingPullResults && !isAnimating) resetShowcase();
+      const market = document.getElementById('market-view');
+      if (market && !market.classList.contains('hidden')) renderMarket();
+      if (state.users[currentUserId].isAdmin) { renderAdminUsers(); renderAdminCards(); loadProbabilitiesUI(); }
+    }
+
+    async function readCloudState(withEtag = false) {
+      const headers = withEtag ? { 'X-Firebase-ETag': 'true' } : {};
+      const response = await fetch(firebaseStateUrl(), { method: 'GET', headers, cache: 'no-store' });
+      if (!response.ok) throw new Error('Firebase GET ' + response.status);
+      return { data: normalizeCloudState(await response.json()), etag: response.headers.get('ETag') };
     }
 
     async function syncFromCloud() {
-      if (!FIREBASE_DB_URL || !FIREBASE_DB_URL.startsWith('http')) return;
-      // No reemplazar datos locales existentes: evita que una lectura atrasada borre cambios
-      // de perfiles, PINs, drafts, alineaciones o cartas mientras se usa la aplicación.
-      if (localStorage.getItem(STORAGE_KEY)) return;
+      if (!FIREBASE_DB_URL || !/^https:\/\//i.test(FIREBASE_DB_URL)) return;
       try {
-        const cleanUrl = FIREBASE_DB_URL.replace(/\/$/, '') + '/fc_sim_state.json';
-        const res = await fetch(cleanUrl);
-        const cloudData = await res.json();
-        if (cloudData && cloudData.users) {
-          if (!cloudData.cards) cloudData.cards = [];
-          Object.values(cloudData.users).forEach(u => { if (!u.warehouse) u.warehouse = []; if (!u.squad) u.squad = Array(11).fill(null); });
-          state = cloudData;
+        const localRaw = localStorage.getItem(STORAGE_KEY);
+        const localState = localRaw ? normalizeCloudState(JSON.parse(localRaw)) : null;
+        const remote = await readCloudState(true);
+        if (remote.data && remote.etag && remote.data.users) {
+          const cloudHasData = !!(await fetch(firebaseStateUrl(), { method: 'GET', cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null));
+          if (cloudHasData) state = remote.data;
+          else state = localState || cloneState(defaultState);
+          lastCloudSnapshot = cloneState(cloudHasData ? remote.data : normalizeCloudState({}));
+          cloudSyncReady = true;
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-          if (currentUserId) {
-            updateTopUI();
-            if (!isShowingPullResults) resetShowcase();
-            if (!document.getElementById('market-view').classList.contains('hidden')) renderMarket();
-            if (state.users[currentUserId].isAdmin) { renderAdminUsers(); renderAdminCards(); }
-          }
+          if (!cloudHasData) await saveState();
+          renderAfterCloudSync();
         }
-      } catch (e) {}
+      } catch (e) {
+        console.error('No se pudo sincronizar con Firebase:', e);
+        // La app sigue funcionando localmente si Firebase no está disponible.
+      }
+      startCloudPolling();
+    }
+
+    async function persistStateSafely() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (!FIREBASE_DB_URL || !/^https:\/\//i.test(FIREBASE_DB_URL)) return;
+      if (!cloudSyncReady) return;
+
+      // Detectar qué secciones cambiaron desde la última versión conocida.
+      const localNow = cloneState(state);
+      const base = lastCloudSnapshot || normalizeCloudState({});
+      const changedUsers = Object.keys(localNow.users || {}).filter(id =>
+        JSON.stringify(localNow.users[id]) !== JSON.stringify(base.users && base.users[id])
+      );
+      const configChanged = JSON.stringify(localNow.config) !== JSON.stringify(base.config);
+      const cardsChanged = JSON.stringify(localNow.cards) !== JSON.stringify(base.cards);
+      if (!changedUsers.length && !configChanged && !cardsChanged) return;
+
+      // ETag + If-Match evita que una escritura basada en una versión antigua
+      // reemplace cambios que otro dispositivo acaba de guardar.
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const remote = await readCloudState(true);
+        const merged = cloneState(remote.data);
+        changedUsers.forEach(id => { merged.users[id] = localNow.users[id]; });
+        if (configChanged) merged.config = localNow.config;
+        if (cardsChanged) merged.cards = localNow.cards;
+        const response = await fetch(firebaseStateUrl(), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'If-Match': remote.etag || 'null_etag' },
+          body: JSON.stringify(merged)
+        });
+        if (response.ok) {
+          lastCloudSnapshot = cloneState(merged);
+          // Incorporar cambios remotos sin borrar una edición local hecha mientras se guardaba.
+          const latestLocal = cloneState(state);
+          state = cloneState(merged);
+          changedUsers.forEach(id => {
+            if (JSON.stringify(latestLocal.users[id]) !== JSON.stringify(localNow.users[id])) state.users[id] = latestLocal.users[id];
+          });
+          if (JSON.stringify(latestLocal.config) !== JSON.stringify(localNow.config)) state.config = latestLocal.config;
+          if (JSON.stringify(latestLocal.cards) !== JSON.stringify(localNow.cards)) state.cards = latestLocal.cards;
+          localStateDirty = JSON.stringify(state) !== JSON.stringify(lastCloudSnapshot);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          return;
+        }
+        if (response.status !== 412) throw new Error('Firebase PUT ' + response.status);
+      }
+      throw new Error('Conflicto de sincronización: demasiados cambios simultáneos.');
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (applyingCloudState) return;
+      localStateDirty = true;
+      cloudSaveQueue = cloudSaveQueue.then(persistStateSafely).catch(error => {
+        console.error('Error guardando en Firebase:', error);
+      });
+      return cloudSaveQueue;
+    }
+
+    async function pollCloudState() {
+      if (!cloudSyncReady || localStateDirty || document.visibilityState === 'hidden') return;
+      try {
+        const remote = await readCloudState(false);
+        const remoteState = remote.data;
+        if (!lastCloudSnapshot || JSON.stringify(remoteState) === JSON.stringify(lastCloudSnapshot)) return;
+        // Aplicar la versión remota; los cambios locales pendientes se vuelven a guardar
+        // mediante la cola transaccional, evitando PUT completos ciegos.
+        applyingCloudState = true;
+        state = remoteState;
+        lastCloudSnapshot = cloneState(remoteState);
+        localStateDirty = false;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        applyingCloudState = false;
+        renderAfterCloudSync();
+      } catch (e) { applyingCloudState = false; console.warn('Error leyendo Firebase:', e); }
+    }
+
+    function startCloudPolling() {
+      if (cloudPollTimer) clearInterval(cloudPollTimer);
+      cloudPollTimer = setInterval(pollCloudState, 5000);
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pollCloudState(); });
     }
 
     function populateDraftSelectors() {
@@ -730,7 +847,8 @@
       for (let i = 0; i < count; i++) {
         user.pity = Math.max(0, Number(user.pity) || 0) + 1;
         let grp = 'C';
-        if (user.pity >= pityMax) grp = 'A';
+        const guaranteedA = user.pity >= pityMax;
+        if (guaranteedA) grp = 'A';
         else {
           const roll = Math.random() * 100;
           if (roll < probA) grp = 'A';
@@ -738,7 +856,9 @@
         }
         const picked = pickCardFromGroup(grp);
         if (grp === 'A') {
-          user.pity = 0;
+          // El contador solo se reinicia cuando se consume el asegurado.
+          // Un Grupo A aleatorio no adelanta ni reinicia la barra.
+          if (guaranteedA) user.pity = 0;
           const instance = { ...picked, uid: 'uid_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7) };
           user.warehouse.push(instance);
           groupAPulls.push(instance);
