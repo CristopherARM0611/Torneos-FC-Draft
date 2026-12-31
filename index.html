@@ -123,8 +123,7 @@
       position: absolute; top: 50%; left: 50%; width: 96px; height: 96px;
       transform: translate(-50%, -50%); border: 1.5px solid rgba(255, 255, 255, 0.3); border-radius: 50%;
     }
-    #pitch-slots-layer { position: absolute; inset: 0; z-index: 2; }
-    .pitch-slot { position: absolute; transform: translate(-50%, -50%); width: 74px; display: flex; flex-direction: column; align-items: center; cursor: pointer; z-index: 3; }
+    .pitch-slot { position: absolute; transform: translate(-50%, -50%); width: 74px; display: flex; flex-direction: column; align-items: center; cursor: pointer; }
     .pitch-slot.selected-swap { transform: translate(-50%, -50%) scale(1.08); filter: drop-shadow(0 0 10px var(--accent-gold)); }
     .slot-empty {
       width: 52px; height: 68px; border: 1.5px dashed rgba(255, 255, 255, 0.65); border-radius: 8px;
@@ -150,8 +149,6 @@
     }
     .alt-tag button { background: none; border: none; color: #fca5a5; font-weight: 900; cursor: pointer; }
     .logout-footer { margin-top: 48px; padding: 20px 12px; border-top: 1px dashed #1e293b; display: flex; justify-content: center; }
-
-
   </style>
 </head>
 <body>
@@ -570,26 +567,7 @@
     function clearPin() { enteredPin = ''; document.getElementById('pin-error').textContent = ''; updatePinDots(); }
     function backPin() { enteredPin = enteredPin.slice(0, -1); updatePinDots(); }
     function enterApp() {
-      // Restaurar plantilla/almacén desde localStorage por si el sync los tocó con sesión cerrada
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && parsed.users && parsed.users[currentUserId] && state.users[currentUserId]) {
-            const saved = parsed.users[currentUserId];
-            const live = state.users[currentUserId];
-            if (Array.isArray(saved.squad) && saved.squad.length === 11) live.squad = saved.squad;
-            if (Array.isArray(saved.warehouse)) live.warehouse = saved.warehouse;
-            if (saved.formation) live.formation = saved.formation;
-            if (Number.isFinite(Number(saved.fragments))) live.fragments = Number(saved.fragments);
-            if (Number.isFinite(Number(saved.drafts))) live.drafts = Number(saved.drafts);
-            if (Number.isFinite(Number(saved.pity))) live.pity = Number(saved.pity);
-          }
-        }
-      } catch (e) {}
       const user = state.users[currentUserId];
-      if (!Array.isArray(user.squad) || user.squad.length !== 11) user.squad = Array(11).fill(null);
-      if (!Array.isArray(user.warehouse)) user.warehouse = [];
       document.getElementById('login-screen').classList.add('hidden');
       document.getElementById('app-screen').classList.remove('hidden');
       document.getElementById('active-user-name').textContent = user.name;
@@ -611,17 +589,6 @@
 
     function logout() {
       if (isAnimating) return;
-      // Guardar YA en localStorage (síncrono) para que la alineación sobreviva al cerrar sesión
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        saveState(); // también sube a Firebase en segundo plano
-      } catch (e) {}
-      pendingAssignCardUid = null;
-      swapFromSlotIdx = null;
-      ['warehouse-modal', 'pitch-modal', 'walkout-overlay', 'pin-modal'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.classList.add('hidden');
-      });
       currentUserId = null;
       document.getElementById('app-screen').classList.add('hidden');
       document.getElementById('login-screen').classList.remove('hidden');
@@ -647,10 +614,9 @@
     function switchTab(tab) {
       if (isAnimating) return;
       const isDraft = tab === 'draft';
-      const isMarket = tab === 'market';
       document.getElementById('draft-view').classList.toggle('hidden', !isDraft);
-      document.getElementById('market-view').classList.toggle('hidden', !isMarket);
-      if (isMarket) renderMarket();
+      document.getElementById('market-view').classList.toggle('hidden', isDraft);
+      if (!isDraft) renderMarket();
     }
 
     function buildCardElement(card, extraText) {
@@ -944,8 +910,6 @@
       const n = Number(ovr);
       if (n >= 124) return 10000;
       if (n === 123) return 5000;
-      if (n === 118) return 750;   // Jugadores de prueba / Grupo B → 750 fragmentos
-      if (n >= 120) return 2000;
       return 3500;
     }
 
@@ -1092,27 +1056,8 @@
         if (card) {
           const effOvr = getEffectiveOvr(card, slot.pos);
           totalOvr += effOvr; countPlayers++;
-          if (card.img) {
-            const img = document.createElement('img');
-            img.className = 'slot-card-img';
-            img.src = card.img;
-            img.alt = card.name;
-            img.onerror = () => {
-              img.remove();
-              const box = document.createElement('div');
-              box.className = 'slot-empty';
-              box.style.cssText = 'border-style:solid;border-color:var(--accent-gold);background:rgba(7,13,25,0.85);color:#fff;font-size:9px;line-height:1.15;padding:4px;';
-              box.innerHTML = '<div style="color:var(--accent-gold);font-weight:900;">' + effOvr + '</div>' + escapeHTML(String(card.name || '').slice(0, 8));
-              slotEl.insertBefore(box, slotEl.firstChild);
-            };
-            slotEl.appendChild(img);
-          } else {
-            const box = document.createElement('div');
-            box.className = 'slot-empty';
-            box.style.cssText = 'border-style:solid;border-color:var(--accent-gold);background:rgba(7,13,25,0.85);color:#fff;font-size:9px;line-height:1.15;padding:4px;';
-            box.innerHTML = '<div style="color:var(--accent-gold);font-weight:900;">' + effOvr + '</div>' + escapeHTML(String(card.name || '').slice(0, 8));
-            slotEl.appendChild(box);
-          }
+          if (card.img) { const img = document.createElement('img'); img.className = 'slot-card-img'; img.src = card.img; slotEl.appendChild(img); }
+          else { const box = document.createElement('div'); box.className = 'slot-empty'; box.style.borderStyle = 'solid'; box.style.borderColor = 'var(--accent-gold)'; box.textContent = card.name.slice(0, 7); slotEl.appendChild(box); }
           const badge = document.createElement('div');
           badge.className = 'slot-badge' + (effOvr < Number(card.ovr) ? ' pos-bad' : '');
           badge.textContent = effOvr + ' · ' + slot.pos;
@@ -1132,19 +1077,8 @@
       if (pendingAssignCardUid) {
         const card = user.warehouse.find(c => c.uid === pendingAssignCardUid);
         if (!card) { pendingAssignCardUid = null; renderPitch(); return; }
-        // Ya está en el equipo: no se vuelve a agregar
-        const alreadyIdx = (user.squad || []).findIndex(u => u === card.uid);
-        if (alreadyIdx !== -1) {
-          alert(card.name + ' ya está en tu equipo.');
-          pendingAssignCardUid = null;
-          renderPitch();
-          return;
-        }
         if ((card.pos === 'PO' && slotPos !== 'PO') || (card.pos !== 'PO' && slotPos === 'PO')) { alert('Regla estricta: PO solo en PO.'); return; }
-        const dupIdx = user.squad.findIndex(u => {
-          const ex = u ? user.warehouse.find(c => c.uid === u) : null;
-          return ex && (ex.uid === card.uid || ex.name.trim().toLowerCase() === card.name.trim().toLowerCase());
-        });
+        const dupIdx = user.squad.findIndex(u => { const ex = u ? user.warehouse.find(c => c.uid === u) : null; return ex && (ex.uid === card.uid || ex.name.trim().toLowerCase() === card.name.trim().toLowerCase()); });
         if (dupIdx !== -1 && dupIdx !== idx) { alert('No puedes repetir al mismo jugador en el equipo.'); return; }
         user.squad[idx] = card.uid;
         pendingAssignCardUid = null; swapFromSlotIdx = null;
@@ -1317,45 +1251,7 @@
       });
     }
 
-
-    function escapeHTML(v){return String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
-
-    async function syncSharedData(){
-      if(!FIREBASE_DB_URL||!FIREBASE_DB_URL.startsWith('http'))return;
-      try{
-        const url=FIREBASE_DB_URL.replace(/\/$/,'')+'/fc_sim_state.json';
-        const res=await fetch(url,{cache:'no-store'});if(!res.ok)return;const remote=await res.json();if(!remote||!remote.users)return;
-        if(remote.cards)state.cards=remote.cards;
-        // No pisar warehouse/squad del usuario actual ni sin sesión
-        if(currentUserId){
-          Object.keys(remote.users).forEach(id=>{
-            if(id===currentUserId||!state.users[id])return;
-            const r=remote.users[id];
-            const local=state.users[id];
-            const localFilled=(Array.isArray(local.squad)?local.squad:[]).filter(Boolean).length;
-            const remoteSquad=Array.isArray(r.squad)?r.squad:null;
-            const remoteFilled=remoteSquad?remoteSquad.filter(Boolean).length:0;
-            if(Array.isArray(r.warehouse)){
-              if(!Array.isArray(local.warehouse)||r.warehouse.length>=local.warehouse.length){
-                local.warehouse=r.warehouse;
-              }
-            }
-            if(remoteSquad&&remoteFilled>=localFilled){
-              local.squad=remoteSquad;
-            }
-            if(r.drafts!==undefined)local.drafts=r.drafts;
-            if(r.fragments!==undefined)local.fragments=r.fragments;
-            if(r.pity!==undefined)local.pity=r.pity;
-            if(r.formation)local.formation=r.formation;
-          });
-        }
-        localStorage.setItem(STORAGE_KEY,JSON.stringify(state));
-        if(currentUserId)updateTopUI();
-      }catch(e){}
-    }
-
     setupPWA();
-    setInterval(syncSharedData, 5000);
     renderProfiles();
     if (FIREBASE_DB_URL && FIREBASE_DB_URL.startsWith('http')) { syncFromCloud(); }
   </script>
