@@ -123,7 +123,8 @@
       position: absolute; top: 50%; left: 50%; width: 96px; height: 96px;
       transform: translate(-50%, -50%); border: 1.5px solid rgba(255, 255, 255, 0.3); border-radius: 50%;
     }
-    .pitch-slot { position: absolute; transform: translate(-50%, -50%); width: 74px; display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+    #pitch-slots-layer { position: absolute; inset: 0; z-index: 2; }
+    .pitch-slot { position: absolute; transform: translate(-50%, -50%); width: 74px; display: flex; flex-direction: column; align-items: center; cursor: pointer; z-index: 3; }
     .pitch-slot.selected-swap { transform: translate(-50%, -50%) scale(1.08); filter: drop-shadow(0 0 10px var(--accent-gold)); }
     .slot-empty {
       width: 52px; height: 68px; border: 1.5px dashed rgba(255, 255, 255, 0.65); border-radius: 8px;
@@ -150,29 +151,6 @@
     .alt-tag button { background: none; border: none; color: #fca5a5; font-weight: 900; cursor: pointer; }
     .logout-footer { margin-top: 48px; padding: 20px 12px; border-top: 1px dashed #1e293b; display: flex; justify-content: center; }
 
-    /* FC CHAMPIONS: cancha compacta y fichas circulares */
-    .champions-nav { width:100%; margin-top:8px; padding:12px; border:1px solid var(--accent-gold); border-radius:10px; background:linear-gradient(90deg,#7c4a05,#d99a12); color:#160d00; font-weight:900; cursor:pointer; }
-    #champions-view { display:none; }
-    .game-pitch { position:relative; width:100%; max-width:520px; height:330px; margin:10px auto; overflow:hidden; border:2px solid rgba(255,255,255,.65); border-radius:12px; background:repeating-linear-gradient(90deg,#0b5328 0,#0b5328 42px,#0e6632 42px,#0e6632 84px); }
-    .game-pitch:before { content:''; position:absolute; left:50%;top:0;bottom:0;width:1px;background:#ffffff70; }
-    .game-pitch:after { content:''; position:absolute; width:78px;height:78px;left:50%;top:50%;transform:translate(-50%,-50%);border:1px solid #ffffff80;border-radius:50%; }
-    .game-token { position:absolute; z-index:2; transform:translate(-50%,-50%); animation:tokenMove 1.8s ease-in-out infinite alternate; width:34px;height:34px;border-radius:50%;border:2px solid #fff;background:#075985;color:#fff;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:900;box-shadow:0 2px 5px #0009; }
-    .game-token.away { background:#991b1b; }
-    .game-token small { position:absolute;top:34px;white-space:nowrap;font-size:9px;color:#fff;text-shadow:0 1px 3px #000;font-weight:900; }
-    .game-ball { position:absolute;z-index:4;left:50%;top:50%;animation:ballMove 2.2s ease-in-out infinite alternate;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid #111;box-shadow:0 0 8px #fff; }
-    @keyframes tokenMove { from { translate:0 0; } to { translate:5px -4px; } }
-    @keyframes ballMove { from { translate:-65px 12px; } to { translate:75px -18px; } }
-    .game-bench { display:flex;gap:7px;overflow-x:auto;padding:8px;background:#081020;border:1px solid var(--border-cyan);border-radius:10px;min-height:72px; }
-    .bench-player { flex:0 0 58px;background:#13213c;border:1px solid var(--border-cyan);border-radius:9px;padding:6px 3px;text-align:center;font-size:10px;cursor:pointer; }
-    .bench-player strong { display:block;color:var(--accent-gold);font-size:13px; }
-    .champions-table { width:100%;border-collapse:collapse;font-size:11px; }
-    .champions-table th,.champions-table td { padding:7px 4px;border-bottom:1px solid #26364f;text-align:center; }
-    .champions-table th { color:var(--accent-cyan); }
-    .champions-fixture { display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px;background:#081020;border:1px solid #26364f;border-radius:9px;margin:6px 0;font-size:12px; }
-    .champions-fixture button { flex-shrink:0; }
-    .champions-log { max-height:120px;overflow:auto;background:#081020;border-radius:9px;padding:9px;font-size:11px;line-height:1.7; }
-    .champions-actions { display:flex;gap:7px;flex-wrap:wrap; }
-    @media(max-width:420px){.game-pitch{height:290px}.game-token{width:30px;height:30px;font-size:8px}}
 
   </style>
 </head>
@@ -254,7 +232,6 @@
           </div>
  
           <button class="market-nav-btn" onclick="switchTab('market')">🛒 Mercado</button>
-          <button class="champions-nav" onclick="openChampions()">🏆 FC CHAMPIONS · Liga y partidos</button>
  
           <!-- VITRINA CENTRAL / RESULTADOS EXPANDIBLES -->
           <div class="showcase-box">
@@ -285,61 +262,8 @@
         </div>
       </div>
 
-      <!-- MODO PARTIDOS Y TORNEOS -->
-      <div id="champions-view" class="hidden">
-        <div class="panel">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <div style="font-weight:900;color:var(--accent-gold);font-size:17px;">🏆 FC CHAMPIONS</div>
-            <button class="btn btn-dark" onclick="switchTab('draft')">← Volver</button>
-          </div>
-          <p style="font-size:11px;color:var(--text-muted);margin:7px 0;">Partidos automáticos · Bolitas con nombre y GRL · Sin controles manuales</p>
-          <div class="game-pitch" id="champions-pitch"><div class="game-ball" id="champions-ball"></div></div>
-          <div style="text-align:center;font-weight:900;font-size:13px;margin:5px;" id="champions-scoreline">Prepara tu equipo</div>
-          <div class="champions-actions" style="justify-content:center;margin:8px 0;">
-            <button class="btn btn-cyan" onclick="playFriendly()">⚽ JUGAR AMISTOSO</button>
-            <button class="btn btn-gold" onclick="renderChampions()">↻ Actualizar</button>
-          </div>
-          <div id="champions-log" class="champions-log">Arma tu equipo desde Almacén → Ver equipo. Después podrás jugar.</div>
-          <div style="font-weight:900;color:var(--accent-cyan);margin:12px 0 6px;">📥 Bandeja de jugadores</div>
-          <div id="champions-bench" class="game-bench"></div>
-          <p style="font-size:10px;color:var(--text-muted);margin-top:5px;">La alineación se edita en Almacén → Ver equipo. La bandeja muestra tus cartas disponibles.</p>
-        </div>
-        <div class="panel">
-          <div style="font-weight:900;color:var(--accent-gold);margin-bottom:8px;">📨 Invitar a un amistoso</div>
-          <div class="form-grid"><select id="friendly-opponent" class="select-field"></select><button class="btn btn-cyan" onclick="sendFriendlyInvite()">Enviar invitación</button></div>
-        </div>
-        <div class="panel">
-          <div style="font-weight:900;color:var(--accent-gold);margin-bottom:8px;">📥 Bandeja de entrada</div>
-          <p style="font-size:10px;color:var(--text-muted);margin-bottom:7px;">Aquí aparecen los regalos del administrador y las invitaciones a partidos.</p>
-          <div id="champions-inbox"></div>
-        </div>
-        <div class="panel">
-          <div style="font-weight:900;color:var(--accent-gold);margin-bottom:8px;">🏆 Torneo de liga · Ida y vuelta</div>
-          <div id="tournament-status" style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">Inscripciones abiertas.</div>
-          <div id="tournament-actions" class="champions-actions"></div>
-          <div id="tournament-table-wrap" style="overflow-x:auto;margin-top:10px;"></div>
-          <div style="font-weight:900;color:var(--accent-cyan);margin:12px 0 6px;">📅 Jornadas y eliminatorias</div>
-          <div id="tournament-fixtures"></div>
-          <div id="champion-reward"></div>
-        </div>
-      </div>
-
       <!-- PANEL EXCLUSIVO MODO ADMIN -->
       <div id="admin-panel" class="hidden">
-        <div class="panel" style="border-color:var(--accent-gold);">
-          <div style="font-weight:900;color:var(--accent-gold);margin-bottom:8px;">🎁 Regalar jugador de prueba · GRL 118</div>
-          <div class="form-grid">
-            <select id="admin-gift-user" class="select-field"></select>
-            <input id="admin-gift-name" class="input-field" placeholder="Nombre del jugador" value="Jugador de prueba" />
-          </div>
-          <div class="form-grid">
-            <select id="admin-gift-pos" class="select-field"><option>DC</option><option>PO</option><option>DFC</option><option>LD</option><option>LI</option><option>MCD</option><option>MC</option><option>MCO</option><option>MD</option><option>MI</option><option>ED</option><option>EI</option></select>
-            <input id="admin-gift-count" class="input-field" type="number" min="1" max="11" value="11" placeholder="Cantidad" />
-          </div>
-          <button class="btn btn-gold" style="width:100%;" onclick="adminGift118()">🎁 Regalar jugadores GRL 118</button>
-          </div>
-          <p style="font-size:10px;color:var(--text-muted);">Carta de prueba añadida directamente al almacén del perfil elegido.</p>
-        </div>
         <div class="panel" style="border-color:var(--accent-gold);">
           <div style="font-weight:900;font-size:14px;color:var(--accent-gold);margin-bottom:8px;">🛠️ Herramientas de Prueba (Solo Modo Admin)</div>
           <div class="form-grid">
@@ -504,9 +428,6 @@
     };
 
     let state = loadLocalState();
-    if (!state.tournament) state.tournament = { status:'registration', participants:[], fixtures:[], champion:null, rewardClaimed:false, season:1 };
-    if (!Array.isArray(state.friendlyInvites)) state.friendlyInvites = [];
-    if (!Array.isArray(state.inbox)) state.inbox = [];
     let currentUserId = null;
     let pendingLoginId = null;
     let enteredPin = '';
@@ -649,7 +570,26 @@
     function clearPin() { enteredPin = ''; document.getElementById('pin-error').textContent = ''; updatePinDots(); }
     function backPin() { enteredPin = enteredPin.slice(0, -1); updatePinDots(); }
     function enterApp() {
+      // Restaurar plantilla/almacén desde localStorage por si el sync los tocó con sesión cerrada
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.users && parsed.users[currentUserId] && state.users[currentUserId]) {
+            const saved = parsed.users[currentUserId];
+            const live = state.users[currentUserId];
+            if (Array.isArray(saved.squad) && saved.squad.length === 11) live.squad = saved.squad;
+            if (Array.isArray(saved.warehouse)) live.warehouse = saved.warehouse;
+            if (saved.formation) live.formation = saved.formation;
+            if (Number.isFinite(Number(saved.fragments))) live.fragments = Number(saved.fragments);
+            if (Number.isFinite(Number(saved.drafts))) live.drafts = Number(saved.drafts);
+            if (Number.isFinite(Number(saved.pity))) live.pity = Number(saved.pity);
+          }
+        }
+      } catch (e) {}
       const user = state.users[currentUserId];
+      if (!Array.isArray(user.squad) || user.squad.length !== 11) user.squad = Array(11).fill(null);
+      if (!Array.isArray(user.warehouse)) user.warehouse = [];
       document.getElementById('login-screen').classList.add('hidden');
       document.getElementById('app-screen').classList.remove('hidden');
       document.getElementById('active-user-name').textContent = user.name;
@@ -660,7 +600,6 @@
         renderAdminUsers();
         renderAdminCards();
         loadProbabilitiesUI();
-        populateAdminGiftUsers();
       } else {
         document.getElementById('admin-badge').classList.add('hidden');
         document.getElementById('admin-panel').classList.add('hidden');
@@ -672,6 +611,17 @@
 
     function logout() {
       if (isAnimating) return;
+      // Guardar YA en localStorage (síncrono) para que la alineación sobreviva al cerrar sesión
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        saveState(); // también sube a Firebase en segundo plano
+      } catch (e) {}
+      pendingAssignCardUid = null;
+      swapFromSlotIdx = null;
+      ['warehouse-modal', 'pitch-modal', 'walkout-overlay', 'pin-modal'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+      });
       currentUserId = null;
       document.getElementById('app-screen').classList.add('hidden');
       document.getElementById('login-screen').classList.remove('hidden');
@@ -700,9 +650,7 @@
       const isMarket = tab === 'market';
       document.getElementById('draft-view').classList.toggle('hidden', !isDraft);
       document.getElementById('market-view').classList.toggle('hidden', !isMarket);
-      document.getElementById('champions-view').classList.toggle('hidden', tab !== 'champions');
       if (isMarket) renderMarket();
-      if (tab === 'champions') renderChampions();
     }
 
     function buildCardElement(card, extraText) {
@@ -996,6 +944,8 @@
       const n = Number(ovr);
       if (n >= 124) return 10000;
       if (n === 123) return 5000;
+      if (n === 118) return 750;   // Jugadores de prueba / Grupo B → 750 fragmentos
+      if (n >= 120) return 2000;
       return 3500;
     }
 
@@ -1142,8 +1092,27 @@
         if (card) {
           const effOvr = getEffectiveOvr(card, slot.pos);
           totalOvr += effOvr; countPlayers++;
-          if (card.img) { const img = document.createElement('img'); img.className = 'slot-card-img'; img.src = card.img; slotEl.appendChild(img); }
-          else { const box = document.createElement('div'); box.className = 'slot-empty'; box.style.borderStyle = 'solid'; box.style.borderColor = 'var(--accent-gold)'; box.textContent = card.name.slice(0, 7); slotEl.appendChild(box); }
+          if (card.img) {
+            const img = document.createElement('img');
+            img.className = 'slot-card-img';
+            img.src = card.img;
+            img.alt = card.name;
+            img.onerror = () => {
+              img.remove();
+              const box = document.createElement('div');
+              box.className = 'slot-empty';
+              box.style.cssText = 'border-style:solid;border-color:var(--accent-gold);background:rgba(7,13,25,0.85);color:#fff;font-size:9px;line-height:1.15;padding:4px;';
+              box.innerHTML = '<div style="color:var(--accent-gold);font-weight:900;">' + effOvr + '</div>' + escapeHTML(String(card.name || '').slice(0, 8));
+              slotEl.insertBefore(box, slotEl.firstChild);
+            };
+            slotEl.appendChild(img);
+          } else {
+            const box = document.createElement('div');
+            box.className = 'slot-empty';
+            box.style.cssText = 'border-style:solid;border-color:var(--accent-gold);background:rgba(7,13,25,0.85);color:#fff;font-size:9px;line-height:1.15;padding:4px;';
+            box.innerHTML = '<div style="color:var(--accent-gold);font-weight:900;">' + effOvr + '</div>' + escapeHTML(String(card.name || '').slice(0, 8));
+            slotEl.appendChild(box);
+          }
           const badge = document.createElement('div');
           badge.className = 'slot-badge' + (effOvr < Number(card.ovr) ? ' pos-bad' : '');
           badge.textContent = effOvr + ' · ' + slot.pos;
@@ -1163,8 +1132,19 @@
       if (pendingAssignCardUid) {
         const card = user.warehouse.find(c => c.uid === pendingAssignCardUid);
         if (!card) { pendingAssignCardUid = null; renderPitch(); return; }
+        // Ya está en el equipo: no se vuelve a agregar
+        const alreadyIdx = (user.squad || []).findIndex(u => u === card.uid);
+        if (alreadyIdx !== -1) {
+          alert(card.name + ' ya está en tu equipo.');
+          pendingAssignCardUid = null;
+          renderPitch();
+          return;
+        }
         if ((card.pos === 'PO' && slotPos !== 'PO') || (card.pos !== 'PO' && slotPos === 'PO')) { alert('Regla estricta: PO solo en PO.'); return; }
-        const dupIdx = user.squad.findIndex(u => { const ex = u ? user.warehouse.find(c => c.uid === u) : null; return ex && (ex.uid === card.uid || ex.name.trim().toLowerCase() === card.name.trim().toLowerCase()); });
+        const dupIdx = user.squad.findIndex(u => {
+          const ex = u ? user.warehouse.find(c => c.uid === u) : null;
+          return ex && (ex.uid === card.uid || ex.name.trim().toLowerCase() === card.name.trim().toLowerCase());
+        });
         if (dupIdx !== -1 && dupIdx !== idx) { alert('No puedes repetir al mismo jugador en el equipo.'); return; }
         user.squad[idx] = card.uid;
         pendingAssignCardUid = null; swapFromSlotIdx = null;
@@ -1338,182 +1318,38 @@
     }
 
 
-    // ---------------- FC CHAMPIONS ----------------
-    function openChampions() { switchTab('champions'); }
-    function playerSquad(user) {
-      const ids = Array.isArray(user.squad) ? user.squad : [];
-      return ids.map(uid => (user.warehouse || []).find(c => c.uid === uid)).filter(Boolean);
-    }
-    function teamAverage(user) {
-      const players = playerSquad(user);
-      return players.length ? Math.round(players.reduce((a,c)=>a+(Number(c.ovr)||0),0)/players.length) : 0;
-    }
-    function populateAdminGiftUsers() {
-      const sel=document.getElementById('admin-gift-user'); if(!sel)return;
-      sel.replaceChildren();
-      Object.values(state.users).filter(u=>!u.isAdmin).forEach(u=>sel.add(new Option(u.name,u.id)));
-    }
-    function adminGift118() {
-      if (!state.users[currentUserId]?.isAdmin) return alert('Solo Admin.');
-      const target=state.users[document.getElementById('admin-gift-user').value];
-      const name=document.getElementById('admin-gift-name').value.trim() || 'Jugador de prueba';
-      const pos=document.getElementById('admin-gift-pos').value;
-      if(!target)return alert('Selecciona un perfil.');
-      const count=Math.min(11,Math.max(1,Number(document.getElementById('admin-gift-count').value)||1));
-      if(!Array.isArray(state.inbox))state.inbox=[];
-      const gifts=[];
-      for(let i=0;i<count;i++){
-        gifts.push({uid:'gift118_'+Date.now()+'_'+i+'_'+Math.random().toString(36).slice(2,7),id:'gift118_'+Date.now()+'_'+i,name:name+(count>1?' '+(i+1):''),ovr:118,group:'C',pos,altPositions:[],country:'Mundo',img:'',inMarket:false,marketPrice:0,draftEdition:state.config.activeDraft||'A',gifted:true});
-      }
-      state.inbox.push({id:'gift_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),type:'gift',from:currentUserId,to:target.id,status:'pending',players:gifts,created:Date.now()});
-      saveState();
-      renderInbox();
-      alert('¡Regalo enviado! '+target.name+' recibirá '+count+' jugador(es) de GRL 118 en su bandeja.');
-    }
-    function renderChampions() {
-      const me=state.users[currentUserId];if(!me)return;
-      const bench=document.getElementById('champions-bench');bench.replaceChildren();
-      (me.warehouse||[]).forEach(c=>{const el=document.createElement('div');el.className='bench-player';el.innerHTML='<strong>'+Number(c.ovr||0)+'</strong>'+escapeHTML(c.name);el.title='Tocar para colocar en tu alineación';el.onclick=()=>{pendingAssignCardUid=c.uid;openPitch(true);};bench.appendChild(el);});
-      const opponent=document.getElementById('friendly-opponent');
-      if(opponent){const old=opponent.value;opponent.replaceChildren();Object.values(state.users).filter(u=>!u.isAdmin&&u.id!==currentUserId).forEach(u=>opponent.add(new Option(u.name,u.id)));if([...opponent.options].some(o=>o.value===old))opponent.value=old;}
-      renderInbox();renderTournament();drawMiniPitch(me,null);
-    }
     function escapeHTML(v){return String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
-    function drawMiniPitch(home,away) {
-      const pitch=document.getElementById('champions-pitch');
-      pitch.querySelectorAll('.game-token').forEach(n=>n.remove());
-      const positions=[[50,88],[15,72],[38,76],[62,76],[85,72],[25,54],[50,58],[75,54],[18,25],[50,18],[82,25]];
-      const sides=[{u:home,flip:false},{u:away,flip:true}];
-      sides.forEach((side,si)=>{if(!side.u)return;playerSquad(side.u).slice(0,11).forEach((c,i)=>{const xy=positions[i]||[50,50];const token=document.createElement('div');token.className='game-token'+(si?' away':'');token.style.left=xy[0]+'%';token.style.top=(si?100-xy[1]:xy[1])+'%';token.textContent=String(c.name||'').slice(0,3).toUpperCase();const small=document.createElement('small');small.textContent=String(c.ovr||0);token.appendChild(small);pitch.appendChild(token);});});
-    }
-    function simulateScore(a,b,finalMode=false) {
-      const ga=Math.max(0,Math.round((Math.random()*2.2)+(teamAverage(a)-teamAverage(b))/22));
-      const gb=Math.max(0,Math.round((Math.random()*2.2)+(teamAverage(b)-teamAverage(a))/22));
-      let extra='',winner=null;
-      if(finalMode&&ga===gb){const ea=Math.random()<.5?0:1,eb=Math.random()<.5?0:1;const x=ga+ea,y=gb+eb;extra=' · Tiempo extra '+ea+'-'+eb;if(x===y){const pa=Math.floor(Math.random()*5)+3;let pb=Math.floor(Math.random()*5)+3;if(pb===pa)pb=(pb%5)+3;winner=pa>pb?a.id:b.id;extra+=' · Penales '+pa+'-'+pb;}else winner=x>y?a.id:b.id;}
-      else if(finalMode)winner=ga>gb?a.id:b.id;
-      return {home:ga,away:gb,extra,winner};
-    }
-    function showMatch(homeId,awayId,opts={}) {
-      const a=state.users[homeId],b=state.users[awayId];
-      if(!a||!b)return alert('No se encontraron los dos equipos.');
-      if(playerSquad(a).length<11||playerSquad(b).length<11)return alert('Ambos participantes necesitan 11 jugadores en su equipo para jugar.');
-      const score=opts.result||simulateScore(a,b,!!opts.final);
-      drawMiniPitch(a,b);
-      document.getElementById('champions-scoreline').textContent=a.name+' '+score.home+' - '+score.away+' '+b.name;
-      const events=[];for(let i=0;i<score.home;i++)events.push('⚽ '+a.name+' marca gol.');for(let i=0;i<score.away;i++)events.push('⚽ '+b.name+' marca gol.');
-      events.push('📊 GRL de equipo: '+teamAverage(a)+' - '+teamAverage(b));if(score.extra)events.push('⏱️'+score.extra);if(score.winner)events.push('🏆 Ganador: '+state.users[score.winner].name);
-      document.getElementById('champions-log').innerHTML=events.map(escapeHTML).join('<br>')||'Partido sin goles.';
-      return {...score,homeId,awayId};
-    }
-    function playFriendly(){
-      const sel=document.getElementById('friendly-opponent');const opponent=sel?.value;
-      if(!opponent)return alert('No hay rival disponible.');
-      showMatch(currentUserId,opponent);
-    }
-    function sendFriendlyInvite(){
-      const opponent=document.getElementById('friendly-opponent').value;
-      if(!opponent)return alert('Selecciona un rival.');
-      if(!Array.isArray(state.friendlyInvites))state.friendlyInvites=[];
-      state.friendlyInvites.push({id:'inv_'+Date.now(),from:currentUserId,to:opponent,status:'pending',created:Date.now(),simulated:null});
-      saveState();renderInbox();alert('Invitación enviada a '+state.users[opponent].name+'.');
-    }
-    function renderInbox(){
-      const box=document.getElementById('champions-inbox');if(!box)return;box.replaceChildren();
-      const gifts=(state.inbox||[]).filter(x=>x.type==='gift'&&x.to===currentUserId);
-      const invites=(state.friendlyInvites||[]).filter(x=>x.to===currentUserId||x.from===currentUserId);
-      if(!gifts.length&&!invites.length){const empty=document.createElement('div');empty.className='champions-fixture';empty.textContent='Tu bandeja está vacía.';box.appendChild(empty);return;}
-      gifts.forEach(g=>{
-        const row=document.createElement('div');row.className='champions-fixture';
-        const names=(g.players||[]).map(p=>p.name+' (GRL '+p.ovr+')').join(', ');
-        const label=document.createElement('span');label.textContent='🎁 Regalo de '+(state.users[g.from]?.name||'Administrador')+': '+(g.players||[]).length+' jugador(es) · '+names;row.appendChild(label);
-        if(g.status!=='claimed'){const btn=document.createElement('button');btn.className='btn btn-gold';btn.textContent='Recibir regalo';btn.onclick=()=>{const me=state.users[currentUserId];me.warehouse=Array.isArray(me.warehouse)?me.warehouse:[];(g.players||[]).forEach(p=>{if(!me.warehouse.some(c=>c.uid===p.uid))me.warehouse.push(p);});g.status='claimed';saveState();updateTopUI();renderChampions();alert('Regalo recibido y enviado a tu almacén.');};row.appendChild(btn);}else{const done=document.createElement('span');done.textContent='✓ Recibido';row.appendChild(done);}
-        box.appendChild(row);
-      });
-      invites.forEach(i=>{
-        const row=document.createElement('div');row.className='champions-fixture';
-        const label=document.createElement('span');label.textContent='⚽ Invitación: '+(state.users[i.from]?.name||'Participante')+' → '+(state.users[i.to]?.name||'Participante')+' · '+(i.status==='pending'?'Pendiente':i.status==='accepted'?'Aceptada':'Rechazada');row.appendChild(label);
-        if(i.to===currentUserId&&i.status==='pending'){const yes=document.createElement('button');yes.className='btn btn-green';yes.textContent='Aceptar';yes.onclick=()=>{const a=state.users[i.from],b=state.users[i.to];if(playerSquad(a).length<11||playerSquad(b).length<11)return alert('Ambos participantes necesitan 11 jugadores.');i.status='accepted';i.simulated=simulateScore(a,b,false);i.simulatedAt=Date.now();saveState();renderInbox();};const no=document.createElement('button');no.className='btn btn-red';no.textContent='Rechazar';no.onclick=()=>{i.status='rejected';saveState();renderInbox();};row.append(yes,no);}
-        if(i.status==='accepted'){const play=document.createElement('button');play.className='btn btn-cyan';play.textContent='Ver partido';play.onclick=()=>showMatch(i.from,i.to,{result:i.simulated});row.appendChild(play);}
-        box.appendChild(row);
-      });
-    }
-    function renderFriendlyInvites(){renderInbox();}
-    function tournamentParticipants(){return (state.tournament.participants||[]).filter(id=>state.users[id]&&!state.users[id].isAdmin);}
-    function enrollTournament(){const t=state.tournament;if(t.status!=='registration')return alert('Las inscripciones están cerradas.');if(!t.participants.includes(currentUserId)){t.participants.push(currentUserId);saveState();renderTournament();}}
-    function createRoundRobin(ids){const arr=ids.slice();if(arr.length%2)arr.push(null);const n=arr.length,rounds=[];let rot=arr.slice();for(let r=0;r<n-1;r++){const games=[];for(let i=0;i<n/2;i++){const a=rot[i],b=rot[n-1-i];if(a&&b){games.push({id:'lg_'+r+'_'+i,stage:'league',round:r+1,home:a,away:b,played:false,homeGoals:null,awayGoals:null});games.push({id:'lg2_'+r+'_'+i,stage:'league',round:r+n,home:b,away:a,played:false,homeGoals:null,awayGoals:null});}}rounds.push(...games);rot=[rot[0],rot[n-1],...rot.slice(1,n-1)];}return rounds;}
-    function startTournament(){
-      if(!state.users[currentUserId]?.isAdmin)return alert('Solo Admin puede iniciar el torneo.');
-      const ids=tournamentParticipants();if(ids.length<4)return alert('Se necesitan al menos 4 participantes inscritos.');
-      if(ids.some(id=>playerSquad(state.users[id]).length<11))return alert('Todos los inscritos necesitan 11 jugadores antes de iniciar.');
-      state.tournament.status='league';state.tournament.fixtures=createRoundRobin(ids);
-       state.tournament.fixtures.forEach(f=>{f.simulated=simulateScore(state.users[f.home],state.users[f.away],false);f.simulatedAt=Date.now();});
-       state.tournament.tableSnapshot=null;state.tournament.champion=null;state.tournament.rewardClaimed=false;saveState();renderTournament();
-    }
-    function getStandings(){
-      const ids=tournamentParticipants();const rows=ids.map(id=>({id,name:state.users[id].name,pj:0,g:0,e:0,p:0,gf:0,gc:0,pts:0}));
-      (state.tournament.fixtures||[]).filter(f=>f.stage==='league'&&f.played).forEach(f=>{const h=rows.find(x=>x.id===f.home),a=rows.find(x=>x.id===f.away);if(!h||!a)return;h.pj++;a.pj++;h.gf+=f.homeGoals;h.gc+=f.awayGoals;a.gf+=f.awayGoals;a.gc+=f.homeGoals;if(f.homeGoals>f.awayGoals){h.g++;h.pts+=3;a.p++;}else if(f.homeGoals<f.awayGoals){a.g++;a.pts+=3;h.p++;}else{h.e++;a.e++;h.pts++;a.pts++;}});
-      return rows.sort((a,b)=>b.pts-a.pts||(b.gf-b.gc)-(a.gf-a.gc)||b.gf-a.gf||a.name.localeCompare(b.name));
-    }
-    function advanceTournament(){
-      const t=state.tournament;
-      if(!state.users[currentUserId]?.isAdmin)return alert('Solo Admin.');
-      if(t.status==='league'){
-        if((t.fixtures||[]).some(f=>f.stage==='league'&&!f.played))return alert('Aún faltan partidos de liga.');
-        const table=getStandings();t.tableSnapshot=table.map(x=>x.id);const [a,b,c,d]=table;
-        const s1={id:'semi1',stage:'semi',home:a.id,away:d.id,played:false};
-         const s2={id:'semi2',stage:'semi',home:b.id,away:c.id,played:false};
-         [s1,s2].forEach(f=>{f.simulated=simulateScore(state.users[f.home],state.users[f.away],false);f.simulatedAt=Date.now();});
-         t.fixtures.push(s1,s2);t.status='semis';
-      }else if(t.status==='semis'){
-        const semis=t.fixtures.filter(f=>f.stage==='semi');if(semis.some(f=>!f.played))return alert('Faltan semifinales.');
-        const winners=semis.map(f=>f.winner);if(winners.some(x=>!x))return alert('No se pudo determinar un finalista.');
-        const finalFixture={id:'final',stage:'final',home:winners[0],away:winners[1],played:false};
-         finalFixture.simulated=simulateScore(state.users[finalFixture.home],state.users[finalFixture.away],true);finalFixture.simulatedAt=Date.now();
-         t.fixtures.push(finalFixture);t.status='final';
-      }else return alert('No hay fase pendiente para avanzar.');
-      saveState();renderTournament();
-    }
-    function playFixture(id){
-      const f=state.tournament.fixtures.find(x=>x.id===id);if(!f||f.played)return;
-      if(currentUserId!==f.home&&currentUserId!==f.away)return alert('Solo los participantes de este partido pueden jugarlo.');
-      const a=state.users[f.home],b=state.users[f.away];
-      if(playerSquad(a).length<11||playerSquad(b).length<11)return alert('Ambos equipos necesitan 11 jugadores.');
-      const result=showMatch(f.home,f.away,{final:f.stage==='final',result:f.simulated});f.played=true;f.homeGoals=result.home;f.awayGoals=result.away;f.extra=result.extra;f.winner=result.winner||null;
-      if(f.stage==='semi'&&f.homeGoals===f.awayGoals){const rank=state.tournament.tableSnapshot||[];f.winner=rank.indexOf(f.home)<rank.indexOf(f.away)?f.home:f.away;f.extra='Empate: avanza '+state.users[f.winner].name+' por mejor posición en la tabla.';}
-      else if(f.stage==='semi'){f.winner=f.homeGoals>f.awayGoals?f.home:f.away;}
-      if(f.stage==='final'){f.winner=result.winner||(f.homeGoals>f.awayGoals?f.home:f.away);state.tournament.champion=f.winner;state.tournament.status='complete';}
-      saveState();renderTournament();
-    }
-    function renderTournament(){
-      const t=state.tournament;const actions=document.getElementById('tournament-actions');if(!actions)return;actions.replaceChildren();
-      const enrolled=tournamentParticipants();const isAdmin=!!state.users[currentUserId]?.isAdmin;
-      const status=document.getElementById('tournament-status');status.textContent='Estado: '+({registration:'Inscripciones abiertas',league:'Liga en curso · ida y vuelta',semis:'Semifinales',final:'Gran final',complete:'Torneo terminado'}[t.status]||'Inscripciones abiertas')+' · Inscritos: '+enrolled.length;
-      if(t.status==='registration'&&!isAdmin){const btn=document.createElement('button');btn.className='btn btn-green';btn.textContent=t.participants.includes(currentUserId)?'✓ Ya estás inscrito':'Inscribirme al torneo';btn.disabled=t.participants.includes(currentUserId);btn.onclick=enrollTournament;actions.appendChild(btn);}
-      if(isAdmin&&t.status==='registration'){const btn=document.createElement('button');btn.className='btn btn-gold';btn.textContent='Iniciar torneo';btn.onclick=startTournament;actions.appendChild(btn);}
-      if(isAdmin&&['league','semis'].includes(t.status)){const btn=document.createElement('button');btn.className='btn btn-cyan';btn.textContent=t.status==='league'?'Cerrar liga y crear semifinales':'Crear final';btn.onclick=advanceTournament;actions.appendChild(btn);}
-      const table=getStandings();document.getElementById('tournament-table-wrap').innerHTML='<table class="champions-table"><thead><tr><th>#</th><th>Jugador</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>PTS</th></tr></thead><tbody>'+table.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+escapeHTML(r.name)+'</td><td>'+r.pj+'</td><td>'+r.g+'</td><td>'+r.e+'</td><td>'+r.p+'</td><td>'+r.gf+'</td><td>'+r.gc+'</td><td><b>'+r.pts+'</b></td></tr>').join('')+'</tbody></table>';
-      const fx=document.getElementById('tournament-fixtures');fx.replaceChildren();
-      (t.fixtures||[]).forEach(f=>{const row=document.createElement('div');row.className='champions-fixture';const label=document.createElement('span');const stage=f.stage==='league'?'Jornada '+f.round:f.stage==='semi'?'Semifinal':'Final';label.textContent=stage+': '+state.users[f.home].name+' '+(f.played?f.homeGoals+' - '+f.awayGoals:'vs')+' '+state.users[f.away].name+(f.extra?' · '+f.extra:'');row.appendChild(label);if(!f.played&&(currentUserId===f.home||currentUserId===f.away)){const btn=document.createElement('button');btn.className='btn btn-cyan';btn.textContent='Jugar';btn.onclick=()=>playFixture(f.id);row.appendChild(btn);}fx.appendChild(row);});
-      const reward=document.getElementById('champion-reward');reward.replaceChildren();if(t.status==='complete'&&t.champion){const p=document.createElement('p');p.style.cssText='font-weight:900;color:var(--accent-gold);margin:8px 0;';p.textContent='🏆 Campeón: '+state.users[t.champion].name;reward.appendChild(p);if(t.champion===currentUserId&&!t.rewardClaimed){const btn=document.createElement('button');btn.className='btn btn-gold';btn.textContent='🎟️ Reclamar 10 Drafts';btn.onclick=()=>{state.users[currentUserId].drafts=Number(state.users[currentUserId].drafts||0)+10;t.rewardClaimed=true;saveState();updateTopUI();renderTournament();};reward.appendChild(btn);}else if(t.rewardClaimed){reward.append('Recompensa reclamada.');}}
-    }
 
     async function syncSharedData(){
       if(!FIREBASE_DB_URL||!FIREBASE_DB_URL.startsWith('http'))return;
       try{
         const url=FIREBASE_DB_URL.replace(/\/$/,'')+'/fc_sim_state.json';
         const res=await fetch(url,{cache:'no-store'});if(!res.ok)return;const remote=await res.json();if(!remote||!remote.users)return;
-        if(remote.tournament)state.tournament=remote.tournament;
-        if(Array.isArray(remote.friendlyInvites))state.friendlyInvites=remote.friendlyInvites;
-        if(Array.isArray(remote.inbox))state.inbox=remote.inbox;
-        Object.keys(remote.users).forEach(id=>{
-          if(!state.users[id])return;
-          const r=remote.users[id];
-          ['warehouse','squad','drafts','fragments','pity'].forEach(k=>{if(r[k]!==undefined)state.users[id][k]=r[k];});
-        });
         if(remote.cards)state.cards=remote.cards;
+        // No pisar warehouse/squad del usuario actual ni sin sesión
+        if(currentUserId){
+          Object.keys(remote.users).forEach(id=>{
+            if(id===currentUserId||!state.users[id])return;
+            const r=remote.users[id];
+            const local=state.users[id];
+            const localFilled=(Array.isArray(local.squad)?local.squad:[]).filter(Boolean).length;
+            const remoteSquad=Array.isArray(r.squad)?r.squad:null;
+            const remoteFilled=remoteSquad?remoteSquad.filter(Boolean).length:0;
+            if(Array.isArray(r.warehouse)){
+              if(!Array.isArray(local.warehouse)||r.warehouse.length>=local.warehouse.length){
+                local.warehouse=r.warehouse;
+              }
+            }
+            if(remoteSquad&&remoteFilled>=localFilled){
+              local.squad=remoteSquad;
+            }
+            if(r.drafts!==undefined)local.drafts=r.drafts;
+            if(r.fragments!==undefined)local.fragments=r.fragments;
+            if(r.pity!==undefined)local.pity=r.pity;
+            if(r.formation)local.formation=r.formation;
+          });
+        }
         localStorage.setItem(STORAGE_KEY,JSON.stringify(state));
-        if(currentUserId&&document.getElementById('champions-view')&&!document.getElementById('champions-view').classList.contains('hidden'))renderChampions();
         if(currentUserId)updateTopUI();
       }catch(e){}
     }
